@@ -23,7 +23,7 @@ import { TEAM_COLORS, kendallSimilarity, hasCorrectOption } from '../lib/questio
 import { quizFlags, LIVE_BAR_TYPES, ANSWER_SLIDE_TYPES } from '../lib/quizMode'
 import { fetchAll, mergeById, upsertById } from '../lib/fetchAll'
 import { isMultiSelect, wordEntries, answerTexts, optionCounts as countOptions } from '../lib/multiAnswer'
-import { useI18n } from '../lib/i18n.js'
+import { useI18n, useSessionLanguage } from '../lib/i18n.js'
 import { advanceAction, isAdvanceKey, ADVANCE_COOLDOWN_MS } from '../lib/projector.js'
 import { useFitToScreen } from '../lib/useFitToScreen.js'
 
@@ -109,6 +109,9 @@ export default function Host({ user }) {
   const teamsOn = scored && quiz?.teams_enabled && quiz?.teams?.length
   const timeLimit = (session?.status === 'question' && currentQuestion?.time_limit) || null
   const timeLeft = useSecondsLeft(session?.question_started_at, timeLimit)
+
+  // the projector shows the session's language, whichever browser opens it
+  useSessionLanguage(session?.lang)
 
   useEffect(() => {
     currentQuestionId.current = currentQuestion?.id ?? null

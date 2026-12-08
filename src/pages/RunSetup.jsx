@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import QRCode from 'qrcode'
 import { supabase } from '../supabaseClient'
 import { hostLink, playLink } from '../lib/links'
-import { useI18n } from '../lib/i18n.js'
+import { useI18n, useSessionLanguage } from '../lib/i18n.js'
 import LanguageToggle from '../components/LanguageToggle.jsx'
 
 function CopyField({ label, value }) {
@@ -35,13 +35,19 @@ export default function RunSetup() {
   const [quiz, setQuiz] = useState(null)
   const [qr, setQr] = useState('')
   const [error, setError] = useState('')
+  const [langError, setLangError] = useState('')
+
+  // this screen, like the projector and the phones, shows the session's language
+  useSessionLanguage(session?.lang)
 
   useEffect(() => {
     let cancelled = false
     async function load() {
       const { data, error } = await supabase
         .from('game_sessions')
-        .select('id, pin, status, quiz_id, quizzes(title, subtitle)')
+        // '*' rather than a column list: a database that predates a column
+        // (game_sessions.lang) still answers
+        .select('*, quizzes(title, subtitle)')
         .eq('id', sessionId)
         .single()
       if (cancelled) return
@@ -59,6 +65,28 @@ export default function RunSetup() {
     return () => { cancelled = true }
   }, [sessionId])
 
+  // The language switch on this screen also sets the language the
+  // participants see; their phones and the projector follow it at once.
+  // Only the host who started the session may change it (RLS), and a
+  // database without game_sessions.lang has nothing to change.
+  async function changeSessionLang(next) {
+    setLangError('')
+    if (!session || !('lang' in session) || session.lang === next || session.status === 'finished') return
+    const { data, error: updateError } = await supabase
+      .from('game_sessions')
+      .update({ lang: next })
+      .eq('id', session.id)
+      .select('*')
+      .single()
+    if (updateError) {
+      setLangError(updateError.code
+        ? t('רק מנהל המפגש יכול לשנות את שפת הממשק של המשתתפים.')
+        : t('אין כרגע חיבור לשרת. בדקו את החיבור לאינטרנט ונסו שוב.'))
+      return
+    }
+    setSession((prev) => ({ ...prev, ...data }))
+  }
+
   if (error) return <div className="center-screen"><div className="error-box">{error}</div></div>
   if (!session) return <div className="center-screen"><div className="spinner" /></div>
 
@@ -66,7 +94,7 @@ export default function RunSetup() {
     <div className="page narrow">
       <header className="topbar">
         <h1 className="brand">NGG Quiz</h1>
-        <LanguageToggle />
+        <LanguageToggle onChange={changeSessionLang} />
         <button className="btn ghost" onClick={() => navigate('/')}>{t('חזרה לספרייה')}</button>
       </header>
 
@@ -76,6 +104,14 @@ export default function RunSetup() {
         <div className="pin-banner">
           {t('קוד הצטרפות:')} <span className="pin">{session.pin}</span>
         </div>
+        {session.lang && (
+          <p className="muted small">
+            {t('המשתתפים והמסך המוקרן יראו את הממשק ב{language}. לשינוי, בחרו שפה בבורר שבראש העמוד.', {
+              language: session.lang === 'en' ? t('אנגלית') : t('עברית'),
+            })}
+          </p>
+        )}
+        {langError && <div className="error-box">{langError}</div>}
 
         <h3>{t('1. מסך מוקרן (מנחה)')}</h3>
         <p className="muted small">

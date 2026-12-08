@@ -52,10 +52,18 @@ export function compareSessions(a, b) {
 
 // The state to hold once `incoming` arrives: `held` when incoming is not
 // later (so React keeps the same object and skips the render), else incoming.
+// One change does not move the game on: the host switching the session's
+// interface language (game_sessions.lang) from the setup screen. It is
+// taken at the same step of the game, never from an earlier one. A slow
+// read that still carries the old language can undo it on one screen until
+// that screen's next read, a few seconds later.
 export function newerSession(held, incoming) {
   if (!incoming) return held
   if (!held || held.id !== incoming.id) return incoming
-  return compareSessions(incoming, held) > 0 ? incoming : held
+  const order = compareSessions(incoming, held)
+  if (order > 0) return incoming
+  if (order === 0 && 'lang' in incoming && incoming.lang !== held.lang) return incoming
+  return held
 }
 
 // ---------- reads that cannot hang ----------

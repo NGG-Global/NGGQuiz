@@ -309,4 +309,8 @@ export const EN = {
   "תשובות": "Answers",
   "תשובות נכונות, ניקוד ופודיום": "Right answers, scoring and a podium",
   "תת-כותרת": "Subtitle",
+  "המשתתפים והמסך המוקרן יראו את הממשק ב{language}. לשינוי, בחרו שפה בבורר שבראש העמוד.": "Participants and the projector screen will see the interface in {language}. To change it, choose a language in the switch at the top of the page.",
+  "עברית": "Hebrew",
+  "אנגלית": "English",
+  "רק מנהל המפגש יכול לשנות את שפת הממשק של המשתתפים.": "Only the session host can change the participants' interface language.",
 }

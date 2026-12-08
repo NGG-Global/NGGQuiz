@@ -98,6 +98,20 @@ test('newerSession keeps the held object unless the incoming state is later', ()
   assert.equal(newerSession(held, other), other)
 })
 
+test('a change of the session language is taken at the same step, never from an earlier one', () => {
+  const held = { ...state('question', 2, at(5)), lang: 'he' }
+  // the host switches the session to English while the question is open
+  const switched = { ...held, lang: 'en' }
+  assert.equal(newerSession(held, switched), switched)
+  // an earlier step carrying another language is still refused
+  assert.equal(newerSession(held, { ...state('reveal', 1, at(3)), lang: 'en' }), held)
+  // the same language, the same step: nothing changes
+  assert.equal(newerSession(held, { ...held }), held)
+  // a database without the column sends no lang at all: nothing changes
+  const noColumn = state('question', 2, at(5))
+  assert.equal(newerSession(noColumn, { ...noColumn }), noColumn)
+})
+
 test('a slow read that answers after a Realtime event never rolls the phone back', async () => {
   const fake = fakeClient(state('question', 0, at(1)))
   const seen = []

@@ -9,7 +9,7 @@ import { loadSavedPlayer, savePlayer, forgetPlayer, newPlayerId } from '../lib/p
 import { TEAM_COLORS, teamColor, shuffled, hasCorrectOption } from '../lib/questionTypes'
 import { quizFlags } from '../lib/quizMode'
 import { isMultiSelect, wordEntries, cleanWords, MAX_WORD_LENGTH } from '../lib/multiAnswer'
-import { useI18n } from '../lib/i18n.js'
+import { useI18n, useSessionLanguage } from '../lib/i18n.js'
 import LanguageToggle from '../components/LanguageToggle.jsx'
 import Countdown, { useSecondsLeft } from '../components/Countdown.jsx'
 import Scale from '../components/Scale.jsx'
@@ -144,6 +144,12 @@ export default function Play() {
   const timeLeft = useSecondsLeft(session?.question_started_at, timeLimit)
   const timeUp = timeLimit != null && timeLeft === 0
   const finished = session?.status === 'finished'
+
+  // the phone shows the session's language, the one the host ran it in.
+  // Before joining, the session looked up for the PIN in the form already
+  // decides it, so the join form itself is in that language.
+  const lookedUp = joinInfo?.pin === pin ? joinInfo.session : null
+  useSessionLanguage((session ?? lookedUp)?.lang)
 
   // restore a previous join after a refresh, a discarded tab or a second
   // scan of the QR code; with nothing to restore, a link to an anonymous
