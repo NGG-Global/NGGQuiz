@@ -15,7 +15,7 @@ const FOLDER_COLORS = [
 const DEFAULT_FOLDER_COLOR = '#64748b'
 
 export default function Library({ user }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const [quizzes, setQuizzes] = useState(null)
   const [folders, setFolders] = useState([])
   const [filter, setFilter] = useState('all') // 'all' | 'none' | folder id
@@ -53,16 +53,27 @@ export default function Library({ user }) {
   async function startQuiz(quiz) {
     setStartingId(quiz.id)
     setError('')
+    // the session runs in the language the host is using now: the
+    // projector and every participant's phone show the same interface
+    let withLang = true
     // retry a few times in the unlikely case of a PIN collision
     for (let attempt = 0; attempt < 5; attempt++) {
+      const row = { quiz_id: quiz.id, pin: generatePin() }
+      if (withLang) row.lang = lang
       const { data, error } = await supabase
         .from('game_sessions')
-        .insert({ quiz_id: quiz.id, pin: generatePin() })
+        .insert(row)
         .select('id')
         .single()
       if (!error) {
         navigate(`/run/${data.id}`)
         return
+      }
+      // PGRST204: the database predates game_sessions.lang (schema.sql has
+      // not been run yet) - start the session without it, as before
+      if (error.code === 'PGRST204' && withLang) {
+        withLang = false
+        continue
       }
       if (error.code !== '23505') {
         setError(t('הפעלת החידון נכשלה. נסו שוב.'))

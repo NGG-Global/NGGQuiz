@@ -6,47 +6,19 @@
 // Parameterized strings use {name}-style placeholders:
 //   t('נשארו {count} שניות', { count: 10 })
 //
-// The choice is persisted in localStorage and applied to <html> lang/dir,
-// so the whole app (admin and player screens alike) follows it.
-import { useSyncExternalStore } from 'react'
+// Which language is on screen - the person's saved choice, or the language
+// of the session being run - is decided in language.js and applied to
+// <html> lang/dir, so the whole app (admin and player screens alike)
+// follows it.
+import { useEffect, useSyncExternalStore } from 'react'
 import { EN } from './i18n.en.js'
+import { getLang, setLang, setSessionLang, subscribe, isLang } from './language.js'
 
-const STORAGE_KEY = 'ngg-lang'
-
-let current = 'he'
-try {
-  const stored = localStorage.getItem(STORAGE_KEY)
-  if (stored === 'en' || stored === 'he') current = stored
-} catch { /* storage unavailable — stay on the default */ }
-
-const listeners = new Set()
-
-function apply(lang) {
-  document.documentElement.lang = lang
-  document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr'
-}
-apply(current)
-
-export function getLang() {
-  return current
-}
-
-export function setLang(lang) {
-  if (lang === current) return
-  current = lang
-  try { localStorage.setItem(STORAGE_KEY, lang) } catch { /* ignore */ }
-  apply(lang)
-  listeners.forEach((fn) => fn())
-}
-
-export function subscribe(fn) {
-  listeners.add(fn)
-  return () => listeners.delete(fn)
-}
+export { getLang, setLang }
 
 // Translates a Hebrew UI string, with optional {placeholder} substitution.
 export function t(he, params) {
-  let out = current === 'en' ? (EN[he] ?? he) : he
+  let out = getLang() === 'en' ? (EN[he] ?? he) : he
   if (params) {
     for (const [key, value] of Object.entries(params)) {
       out = out.split(`{${key}}`).join(String(value))
@@ -59,4 +31,17 @@ export function t(he, params) {
 export function useI18n() {
   const lang = useSyncExternalStore(subscribe, getLang)
   return { lang, setLang, t }
+}
+
+// Shows a session screen in the session's language (game_sessions.lang)
+// while the screen is open. The language is applied when it first becomes
+// known and again whenever the host changes it; in between, a click on the
+// language switch is respected. Leaving the screen restores this device's
+// own preference. A missing language (a session created before the column
+// existed) leaves the device's preference in place.
+export function useSessionLanguage(lang) {
+  useEffect(() => {
+    if (isLang(lang)) setSessionLang(lang)
+  }, [lang])
+  useEffect(() => () => setSessionLang(null), [])
 }

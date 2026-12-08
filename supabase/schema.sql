@@ -92,6 +92,9 @@ create table if not exists quiz.game_sessions (
     check (status in ('lobby', 'question', 'reveal', 'leaderboard', 'finished')),
   current_index int not null default -1,
   question_started_at timestamptz,
+  lang text check (lang in ('he', 'en')),  -- interface language of the session's screens
+                                           -- (projector and phones), set from the host's
+                                           -- language at start; null = each device keeps its own
   created_at timestamptz not null default now()
 );
 
@@ -137,6 +140,7 @@ alter table quiz.questions add column if not exists time_limit int;
 alter table quiz.quizzes add column if not exists kind text not null default 'quiz';
 alter table quiz.quizzes add column if not exists scored boolean not null default true;
 alter table quiz.quizzes add column if not exists anonymous boolean not null default false;
+alter table quiz.game_sessions add column if not exists lang text;
 alter table quiz.players add column if not exists team text;
 alter table quiz.answers add column if not exists answer jsonb;
 alter table quiz.answers alter column answer_index drop not null;
@@ -165,6 +169,13 @@ do $$
 begin
   alter table quiz.quizzes
     add constraint quizzes_kind_check check (kind in ('quiz', 'survey'));
+exception when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter table quiz.game_sessions
+    add constraint game_sessions_lang_check check (lang in ('he', 'en'));
 exception when duplicate_object then null;
 end $$;
 
